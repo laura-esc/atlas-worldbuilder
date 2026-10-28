@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas — Worldbuilding Map Studio</title>
+<link rel="stylesheet" href="atlas.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brandmark">⌘</div><div>ATLAS<small>Worldbuilding studio</small></div></div>
+  <div class="top-actions"><span class="save-status" id="saveStatus">Saved in this browser</span><button id="openProjectBtn">Open project</button><button id="exportBtn">Export project</button><button class="primary" id="importBtn">Import map</button></div>
+</header>
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="section-label">Map tools</div>
+    <button class="tool active" id="selectTool"><span class="ico">↖</span><span><strong>Explore map</strong><small>Select countries and places</small></span></button>
+    <button class="tool" id="countryTool"><span class="ico">⬡</span><span><strong>Draw country</strong><small>Click points to trace borders</small></span></button>
+    <button class="tool" id="cityTool"><span class="ico">⌖</span><span><strong>Add a city</strong><small>Place a pin inside a country</small></span></button>
+    <div class="rule"></div>
+    <div class="list-head"><div class="section-label">Countries</div><span class="count" id="countryCount">0</span></div>
+    <div class="item-list" id="countryList"><div class="empty-list">Your countries will appear here once you draw them.</div></div>
+    <div id="cityCount" hidden>0</div><div id="cityList" hidden></div>
+  </aside>
+  <main class="main">
+    <div class="map-toolbar"><div><div class="map-title" id="mapTitle">Untitled world</div><div class="map-subtitle" id="mapSubtitle">Import a map image to begin your atlas</div></div><div class="toolbar-right"><button class="tiny" id="fitBtn" title="Fit map to view">Fit map</button><button class="tiny" id="clearSelectionBtn" hidden>Clear selection</button></div></div>
+    <div class="stage" id="stage">
+      <div class="blank" id="blankState"><div class="blank-icon">⌁</div><h2>Your world, mapped.</h2><p>Bring your fictional geography to life. Upload your map, trace country borders, and give every city a story.</p><button class="primary" id="blankImport">Import a map image</button><div class="hint">PNG, JPG, WEBP · Your project stays in this browser unless you export it.</div></div>
+      <div class="map-frame" id="mapFrame" style="display:none"><img id="mapImage" alt="Your uploaded map"><svg id="overlay" viewBox="0 0 1000 700" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="statusbar"><div class="status-left"><span id="modeStatus">EXPLORE MODE</span><span id="selectionStatus">No country selected</span></div><span id="coordStatus">ATLAS / 01</span></div>
+    <section class="inspector hidden" id="inspector"></section>
+  </main>
+</div>
+<input type="file" id="mapFile" accept="image/*" hidden>
+<input type="file" id="projectFile" accept=".json,application/json" hidden>
+<div id="modalRoot"></div>
+<script src="atlas.js"></script>
+</body>
+</html>
