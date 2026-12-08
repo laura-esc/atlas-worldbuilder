@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · Map Studio</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 360px; margin: 40px auto; padding: 0 16px; }
+  form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+  label { display: flex; flex-direction: column; gap: 4px; }
+  input, button { font: inherit; padding: 8px; }
+  #message { min-height: 1.5em; }
+  #message.error { color: #b00020; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <p><a href="/">← Home</a></p>
+  <p id="message" role="status"></p>
+
+  <!-- Shown when logged out -->
+  <section id="logged-out" hidden>
+    <h2>Log in</h2>
+    <form id="login-form">
+      <label>Username <input name="username" maxlength="30" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" maxlength="200" autocomplete="current-password" required></label>
+      <button>Log in</button>
+    </form>
+
+    <h2>Create account</h2>
+    <form id="register-form">
+      <label>Username <input name="username" maxlength="30" autocomplete="username" required></label>
+      <label>Password (8+ characters) <input name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></label>
+      <button>Create account</button>
+    </form>
+  </section>
+
+  <!-- Shown when logged in -->
+  <section id="logged-in" hidden>
+    <p>Logged in as <strong id="current-user"></strong></p>
+    <button id="logout-button">Log out</button>
+
+    <h2>New world</h2>
+    <form id="world-form">
+      <label>World name <input name="name" maxlength="100" required></label>
+      <label>Map image (optional, max 10 MB) <input name="map" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button>Create world</button>
+    </form>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

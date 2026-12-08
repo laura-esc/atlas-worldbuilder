@@ -291,8 +291,8 @@ button.active{
     position:relative;
     overflow:auto;
     display:flex;
-    align-items:flex-start;
-    justify-content:flex-start;
+    align-items:center;
+    justify-content:center;
     padding:24px;
     background-color:#eeede5;
     background-image:radial-gradient(#d8d7cd 1px,transparent 1px);

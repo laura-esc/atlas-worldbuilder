@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · Map Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="editor" hidden>
+  <nav>
+    <button id="home-button" class="secondary">← Home</button>
+    <h1 id="world-name"></h1>
+    <button id="rename-button" class="secondary" title="Rename world" aria-label="Rename world">✎</button>
+    <button id="save-button">Save project</button>
+  </nav>
+  <div id="workspace">
+    <aside>
+      <div class="row" id="tabs">
+        <button data-tab="countries">Countries</button>
+        <button data-tab="locations">Locations</button>
+        <button data-tab="events">Events</button>
+      </div>
+      <button id="add-button"></button>
+      <div id="list"></div>
+    </aside>
+    <div id="map-area">
+      <div id="draw-bar" hidden>
+        <span id="draw-hint"></span>
+        <button id="finish-button">Finish shape</button>
+        <button id="undo-button" class="secondary">Undo point</button>
+        <button id="cancel-button" class="secondary">Cancel</button>
+      </div>
+      <div id="stage">
+        <img id="map-image" alt="World map">
+        <svg id="overlay"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="storage.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

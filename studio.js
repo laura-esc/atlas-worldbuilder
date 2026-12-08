@@ -1,0 +1,611 @@
+const $ = (id) => document.getElementById(id);
+const COLORS = ["#c0392b", "#2471a3", "#1e8449", "#b9770e", "#7d3c98", "#117a65"];
+const SINGULAR = { countries: "country", locations: "location", events: "event" };
+
+let world = null;     // the open project (exactly what gets saved)
+let tab = "countries";
+let mode = null;      // { type: "border", item, points } or { type: "place", item }
+let zoom = 1;
+let dirty = false;    // unsaved changes?
+let openItem = null;  // the one country or place whose details are showing
+
+// Keeps a working copy in the browser, so reloading the page loses nothing
+let timer;
+function remember() {
+  clearTimeout(timer);
+  return storeSession({ project: world, dirty }).catch(console.error);
+}
+function markDirty() {
+  dirty = true;
+  clearTimeout(timer);
+  timer = setTimeout(remember, 300);
+}
+
+const EVENT_COLOR = "#7d3c98";
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// Colour of the country with this id (grey if the place has none)
+function countryColor(id) {
+  return world.countries.find((c) => c.id === id)?.color ?? "#999999";
+}
+
+function countrySelect(selectedId) {
+  const select = element("select", {},
+    ...world.countries.map((c) => element("option", { value: c.id, textContent: c.name || "Unnamed country" })));
+  select.value = selectedId ?? "";  // shows blank if the place has no country
+  return select;
+}
+
+const ICONS = { circle: "● Circle", star: "✦ Four-point star", triangle: "▲ Triangle" };
+
+function iconSelect(selected) {
+  const select = element("select", {},
+    ...Object.entries(ICONS).map(([value, textContent]) => element("option", { value, textContent })));
+  select.value = Object.hasOwn(ICONS, selected) ? selected : "circle";
+  return select;
+}
+
+// The shape that marks a location on the map; "unit" keeps it the same size at any zoom
+function marker(place, unit) {
+  const { x, y } = place;
+  const path = (points) => svg("path", { class: "marker",
+    d: "M" + points.map(([dx, dy]) => `${x + dx * unit} ${y + dy * unit}`).join("L") + "Z" });
+  if (place.icon === "star") {
+    return path([[0, -8], [2, -2], [8, 0], [2, 2], [0, 8], [-2, 2], [-8, 0], [-2, -2]]);
+  }
+  if (place.icon === "triangle") return path([[0, -7], [6.5, 5], [-6.5, 5]]);
+  return svg("circle", { cx: x, cy: y, r: 5 * unit });
+}
+
+// Pop-up for a new location's country and icon; resolves to both, or null if cancelled
+function askCountry() {
+  return new Promise((resolve) => {
+    const select = countrySelect(world.countries[0].id);
+    const icon = iconSelect("circle");
+    const cancel = element("button", { type: "button", className: "secondary", textContent: "Cancel" });
+    const form = element("form", { method: "dialog" },
+      element("h2", { textContent: "New location" }),
+      element("label", {}, "Which country does it belong to?", select),
+      element("label", {}, "Map icon", icon),
+      element("div", { className: "row" }, element("button", { value: "ok", textContent: "Create" }), cancel));
+    const dialog = element("dialog", {}, form);
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      resolve(dialog.returnValue === "ok" ? { countryId: select.value, icon: icon.value } : null);
+      dialog.remove();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+function openEditor(project, unsaved) {
+  world = project;
+  world.locations ??= world.cities ?? [];  // projects from before the rename
+  delete world.cities;
+  for (const place of world.locations) place.id ??= newId();
+  for (const happening of world.events) {
+    happening.color ??= EVENT_COLOR;
+    happening.act ??= "I";
+  }
+  world.countries.forEach((country, i) => {
+    country.id ??= newId();
+    country.color ??= COLORS[i % COLORS.length];  // older projects keep their colours
+  });
+  mode = null;
+  zoom = 1;
+  tab = "countries";
+  dirty = unsaved;
+  $("world-name").textContent = world.name;
+  $("map-image").src = world.map.image;
+  $("overlay").setAttribute("viewBox", `0 0 ${world.map.width} ${world.map.height}`);
+  $("editor").hidden = false;
+  applyZoom();
+  renderList();
+}
+
+// ---------- saving and leaving ----------
+
+$("save-button").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(world)], { type: "application/json" }));
+  const safeName = world.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "world";
+  link.download = `${safeName}.world.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  dirty = false;
+  remember();
+};
+
+$("home-button").onclick = () => { location.href = "index.html"; };
+
+window.addEventListener("beforeunload", (event) => {
+  if (dirty) event.preventDefault();
+});
+
+$("rename-button").onclick = () => {
+  const input = element("input", { value: world.name, maxLength: 100, required: true });
+  const cancel = element("button", { type: "button", className: "secondary", textContent: "Cancel" });
+  const dialog = element("dialog", {});
+  const form = element("form", {},
+    element("h2", { textContent: "Rename world" }),
+    element("label", {}, "World name", input),
+    element("div", { className: "row" }, element("button", { textContent: "Save name" }), cancel));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name && name !== world.name) {
+      world.name = name;
+      $("world-name").textContent = name;
+      markDirty();
+    }
+    dialog.close();
+  };
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.showModal();
+};
+
+// ---------- side panel ----------
+
+function element(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+// Pop-up for changing a country: name, description, borders, delete
+function editCountry(country) {
+  setMode(null);
+  const name = element("input", { value: country.name, maxLength: 100 });
+  name.oninput = () => { country.name = name.value; markDirty(); drawMap(); };
+  const description = element("textarea", { value: country.description, rows: 5 });
+  description.oninput = () => { country.description = description.value; markDirty(); };
+
+  const color = element("input", { type: "color", value: country.color });
+  color.oninput = () => { country.color = color.value; markDirty(); drawMap(); };
+
+  const dialog = element("dialog", {});
+  const button = (textContent, onclick, className = "secondary") =>
+    element("button", { type: "button", textContent, onclick, className });
+
+  const borders = element("div", { className: "row" },
+    button("Draw borders", () => { dialog.close(); setMode({ type: "border", item: country, points: [] }); }));
+  if (country.borders.length) {
+    const clear = button("Clear borders", () => {
+      if (!confirm("Remove this country's borders?")) return;
+      country.borders = []; markDirty(); drawMap(); clear.remove();
+    });
+    borders.append(clear);
+  }
+
+  const remove = button("Delete country", () => {
+    if (!confirm(`Delete "${country.name || "this country"}"?`)) return;
+    world.countries.splice(world.countries.indexOf(country), 1);
+    openItem = null; markDirty(); dialog.close();
+  });
+
+  dialog.append(
+    element("h2", { textContent: "Edit country" }),
+    element("label", {}, "Name", name),
+    element("label", {}, "Colour", color),
+    element("label", {}, "Description", description),
+    borders,
+    element("div", { className: "row spread" }, remove, button("Done", () => dialog.close(), "")));
+  dialog.onclose = () => { dialog.remove(); renderList(); };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// A country in the toolbar: just its name, or its description and locations when open
+function countryCard(country) {
+  const open = country === openItem;
+  const title = element("button", { type: "button", className: "title",
+    textContent: country.name || "Unnamed country",
+    onclick: () => {
+      openItem = open ? null : country;
+      setMode(null);
+      renderList();
+      $("list").children[world.countries.indexOf(country)].querySelector(".title").focus();
+      if (open) showWholeMap();
+      else focusCountry(country);
+    } });
+  title.setAttribute("aria-expanded", open);
+
+  const header = element("div", { className: "card-header" });
+  const card = element("div", { className: "card" }, header);
+  card.style.borderLeft = `6px solid ${countryColor(country.id)}`;
+
+  if (open) {
+    const edit = element("button", { type: "button", className: "edit", textContent: "✎",
+      title: "Edit country", onclick: () => editCountry(country) });
+    edit.setAttribute("aria-label", "Edit country");
+    header.append(edit);
+
+    const locations = world.locations.filter((place) => place.countryId === country.id);
+    card.append(
+      element("p", { className: country.description ? "description" : "empty",
+        textContent: country.description || "No description yet." }),
+      element("h3", { textContent: "Locations" }),
+      locations.length
+        ? element("ul", {}, ...locations.map((place) => element("li", {},
+            element("button", { type: "button", className: "link", textContent: place.name || "Unnamed location",
+              onclick: () => { tab = "locations"; openItem = place; setMode(null); renderList(); focusPlace(place); } }))))
+        : element("p", { className: "empty", textContent: "No locations yet." }));
+  }
+  header.append(title);
+  return card;
+}
+
+// Pop-up for changing a place: name, country, description, position, delete
+function editPlace(place) {
+  setMode(null);
+  const name = element("input", { value: place.name, maxLength: 100 });
+  name.oninput = () => { place.name = name.value; markDirty(); drawMap(); };
+  const country = countrySelect(place.countryId);
+  country.onchange = () => { place.countryId = country.value; markDirty(); };
+  const description = element("textarea", { value: place.description, rows: 5 });
+  description.oninput = () => { place.description = description.value; markDirty(); };
+
+  const icon = iconSelect(place.icon);
+  icon.onchange = () => { place.icon = icon.value; markDirty(); drawMap(); };
+
+  const dialog = element("dialog", {});
+  const button = (textContent, onclick, className = "secondary") =>
+    element("button", { type: "button", textContent, onclick, className });
+
+  const position = button(typeof place.x === "number" ? "Change position" : "Place on map",
+    () => { dialog.close(); setMode({ type: "place", item: place }); });
+  const remove = button("Delete location", () => {
+    if (!confirm(`Delete "${place.name || "this location"}"?`)) return;
+    world.locations.splice(world.locations.indexOf(place), 1);
+    openItem = null; markDirty(); dialog.close();
+  });
+
+  dialog.append(
+    element("h2", { textContent: "Edit location" }),
+    element("label", {}, "Name", name),
+    element("label", {}, "Country", country),
+    element("label", {}, "Map icon", icon),
+    element("label", {}, "Description", description),
+    element("div", { className: "row" }, position),
+    element("div", { className: "row spread" }, remove, button("Done", () => dialog.close(), "")));
+  dialog.onclose = () => {
+    dialog.remove();
+    renderList();
+    if (openItem === place) focusPlace(place);
+    else showWholeMap();  // the place was deleted
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// A place in the toolbar: just its name, or its description when open
+function placeCard(place) {
+  const open = place === openItem;
+  const title = element("button", { type: "button", className: "title",
+    textContent: place.name || "Unnamed location",
+    onclick: () => {
+      openItem = open ? null : place;
+      setMode(null);
+      renderList();
+      $("list").children[world.locations.indexOf(place)].querySelector(".title").focus();
+      if (open) showWholeMap();
+      else focusPlace(place);
+    } });
+  title.setAttribute("aria-expanded", open);
+
+  const header = element("div", { className: "card-header" }, title);
+  const card = element("div", { className: "card" }, header);
+  card.style.borderLeft = `6px solid ${countryColor(place.countryId)}`;
+
+  if (open) {
+    const edit = element("button", { type: "button", className: "edit", textContent: "✎",
+      title: "Edit location", onclick: () => editPlace(place) });
+    edit.setAttribute("aria-label", "Edit location");
+    header.append(edit);
+    card.append(element("p", { className: place.description ? "description" : "empty",
+      textContent: place.description || "No description yet." }));
+
+    const events = world.events.filter((happening) => happening.locationId === place.id);
+    card.append(
+      element("h3", { textContent: "Events" }),
+      events.length
+        ? element("ul", {}, ...events.map((happening) => element("li", {},
+            element("button", { type: "button", className: "link", textContent: happening.name || "Unnamed event",
+              onclick: () => { tab = "events"; openItem = happening; setMode(null); renderList(); focusEvent(happening); } }))))
+        : element("p", { className: "empty", textContent: "No events yet." }));
+  }
+  return card;
+}
+
+const placeOf = (happening) => world.locations.find((p) => p.id === happening.locationId);
+
+// The location being looked at: the open one, or the open event's
+function viewedPlace() {
+  if (world.locations.includes(openItem)) return openItem;
+  if (world.events.includes(openItem)) return placeOf(openItem);
+}
+
+// Pop-up for changing an event: name, location, colour, description, delete
+function editEvent(happening) {
+  setMode(null);
+  const name = element("input", { value: happening.name, maxLength: 100 });
+  name.oninput = () => { happening.name = name.value; markDirty(); };
+  const place = element("select", {},
+    element("option", { value: "", textContent: "No location" }),
+    ...world.locations.map((p) => element("option", { value: p.id, textContent: p.name || "Unnamed location" })));
+  place.value = placeOf(happening)?.id ?? "";
+  place.onchange = () => { happening.locationId = place.value; markDirty(); };
+  const color = element("input", { type: "color", value: happening.color });
+  color.oninput = () => { happening.color = color.value; markDirty(); };
+  const act = element("select", {},
+    ...["I", "II", "III"].map((value) => element("option", { value, textContent: `Act ${value}` })));
+  act.value = happening.act;
+  act.onchange = () => { happening.act = act.value; markDirty(); };
+  const description = element("textarea", { value: happening.description, rows: 5 });
+  description.oninput = () => { happening.description = description.value; markDirty(); };
+
+  const dialog = element("dialog", {});
+  const button = (textContent, onclick, className = "secondary") =>
+    element("button", { type: "button", textContent, onclick, className });
+  const remove = button("Delete event", () => {
+    if (!confirm(`Delete "${happening.name || "this event"}"?`)) return;
+    world.events.splice(world.events.indexOf(happening), 1);
+    openItem = null; markDirty(); dialog.close();
+  });
+
+  dialog.append(
+    element("h2", { textContent: "Edit event" }),
+    element("label", {}, "Name", name),
+    element("label", {}, "Location", place),
+    element("label", {}, "Act", act),
+    element("label", {}, "Colour", color),
+    element("label", {}, "Description", description),
+    element("div", { className: "row spread" }, remove, button("Done", () => dialog.close(), "")));
+  dialog.onclose = () => {
+    dialog.remove();
+    renderList();
+    if (openItem === happening) focusEvent(happening);
+    else showWholeMap();  // the event was deleted
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// An event in the toolbar: just its name, or its location and description when open
+function eventCard(happening) {
+  const open = happening === openItem;
+  const title = element("button", { type: "button", className: "title",
+    textContent: happening.name || "Unnamed event",
+    onclick: () => {
+      openItem = open ? null : happening;
+      setMode(null);
+      renderList();
+      $("list").children[world.events.indexOf(happening)].querySelector(".title").focus();
+      if (open) showWholeMap();
+      else focusEvent(happening);
+    } });
+  title.setAttribute("aria-expanded", open);
+
+  const header = element("div", { className: "card-header" }, title);
+  const card = element("div", { className: "card" }, header);
+  card.style.borderLeft = `6px solid ${happening.color}`;
+
+  if (open) {
+    const edit = element("button", { type: "button", className: "edit", textContent: "✎",
+      title: "Edit event", onclick: () => editEvent(happening) });
+    edit.setAttribute("aria-label", "Edit event");
+    header.append(edit);
+    const place = placeOf(happening);
+    card.append(
+      element("p", {}, element("strong", { textContent: `Act ${happening.act}` })),
+      element("p", { className: "empty",
+        textContent: place ? `Location: ${place.name || "Unnamed location"}` : "No location yet." }),
+      element("p", { className: happening.description ? "description" : "empty",
+        textContent: happening.description || "No description yet." }));
+  }
+  return card;
+}
+
+function focusEvent(happening) {
+  const place = placeOf(happening);
+  if (place) focusPlace(place);
+  else showWholeMap();
+}
+
+function renderList() {
+  for (const b of $("tabs").children) b.classList.toggle("active", b.dataset.tab === tab);
+  $("add-button").textContent = `Add ${SINGULAR[tab]}`;
+
+  const card = { countries: countryCard, locations: placeCard, events: eventCard }[tab];
+  $("list").replaceChildren(...world[tab].map((item) => card(item)));
+  drawMap();
+}
+
+$("tabs").onclick = (event) => {
+  if (!event.target.dataset.tab) return;
+  tab = event.target.dataset.tab;
+  openItem = null;
+  setMode(null);
+  renderList();
+  showWholeMap();
+};
+
+$("add-button").onclick = async () => {
+  const item = { name: "", description: "" };
+  if (tab === "locations") {
+    if (!world.countries.length) return alert("Add a country first, so the location can belong to it.");
+    const choice = await askCountry();
+    if (!choice) return;
+    Object.assign(item, choice, { id: newId() });
+    openItem = item;
+    setMode(null);
+  }
+  if (tab === "countries") {
+    item.id = newId();
+    item.color = COLORS[world.countries.length % COLORS.length];
+    item.borders = [];
+    openItem = item;  // new countries start open, so you can fill them in
+    setMode(null);
+  }
+  if (tab === "events") {
+    item.color = EVENT_COLOR;
+    item.act = "I";
+    openItem = item;
+    setMode(null);
+  }
+  world[tab].push(item);
+  markDirty();
+  renderList();
+  if (tab === "countries") editCountry(item);  // fill in the new country right away
+  else if (tab === "locations") editPlace(item);
+  else editEvent(item);
+};
+
+// ---------- map ----------
+
+function setMode(next) {
+  mode = next;
+  $("draw-bar").hidden = !mode;
+  $("finish-button").hidden = $("undo-button").hidden = mode?.type !== "border";
+  $("draw-hint").textContent = !mode ? ""
+    : mode.type === "place" ? "Click the map to place the location."
+    : "Click the map to add points (at least 3).";
+  $("overlay").classList.toggle("drawing", Boolean(mode));
+  drawMap();
+}
+
+function svg(tag, attributes, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text) node.textContent = text;
+  return node;
+}
+
+function drawMap() {
+  const overlay = $("overlay");
+  // image pixels per screen pixel, so dots and labels stay the same size on screen
+  const unit = world.map.width / (overlay.getBoundingClientRect().width || world.map.width);
+  const label = (x, y, text) =>
+    svg("text", { transform: `translate(${x} ${y}) scale(${unit})`, "text-anchor": "middle" }, text);
+  const shapes = [];
+
+  const active = viewedPlace();
+  const viewedCountry = active?.countryId ?? openItem?.id;
+
+  world.countries.forEach((country, i) => {
+    const color = country.color;
+    for (const points of country.borders) {
+      shapes.push(svg("polygon", { points: points.join(" "), fill: color, stroke: color }));
+    }
+    const first = country.borders[0];
+    // no name on the country being viewed, or on the viewed place's country
+    if (first && country.id !== viewedCountry) {
+      const average = (axis) => first.reduce((sum, p) => sum + p[axis], 0) / first.length;
+      shapes.push(label(average(0), average(1), country.name));
+    }
+  });
+
+  for (const place of world.locations) {
+    if (typeof place.x !== "number") continue;
+    shapes.push(marker(place, unit));
+    // names only show for the country being viewed (and for the open location itself)
+    if (place !== active && !(viewedCountry && place.countryId === viewedCountry)) continue;
+    const text = label(place.x, place.y - 10 * unit, place.name);
+    if (place === active) text.style.fill = "#1771d3";  // highlight the open place's name
+    shapes.push(text);
+  }
+
+  if (mode?.type === "border") {
+    shapes.push(svg("polyline", { points: mode.points.join(" ") }));
+    for (const [x, y] of mode.points) shapes.push(svg("circle", { cx: x, cy: y, r: 4 * unit }));
+  }
+  overlay.replaceChildren(...shapes);
+}
+
+$("overlay").onclick = (event) => {
+  if (!mode) return;
+  const box = $("overlay").getBoundingClientRect();
+  const x = Math.round((event.clientX - box.left) / box.width * world.map.width);
+  const y = Math.round((event.clientY - box.top) / box.height * world.map.height);
+  if (mode.type === "place") {
+    Object.assign(mode.item, { x, y });
+    markDirty();
+    setMode(null);
+  } else {
+    mode.points.push([x, y]);
+    drawMap();
+  }
+};
+
+$("finish-button").onclick = () => {
+  if (mode.points.length < 3) return alert("A shape needs at least 3 points.");
+  mode.item.borders.push(mode.points);
+  markDirty();
+  setMode(null);
+  renderList();
+};
+$("undo-button").onclick = () => { mode.points.pop(); drawMap(); };
+$("cancel-button").onclick = () => setMode(null);
+
+// Zoom so the country fills most of the view, with its middle in the middle
+function focusCountry(country) {
+  const points = country.borders.flat();
+  if (!points.length) return showWholeMap();  // nothing to zoom to yet
+
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+
+  const area = $("map-area"), stage = $("stage");
+  const width = area.clientWidth, height = area.clientHeight;
+  const fit = width / world.map.width;  // screen pixels per image pixel at zoom 1
+  zoom = Math.max(0.5, Math.min(8,
+    0.7 * width / (Math.max(right - left, 1) * fit),
+    0.7 * height / (Math.max(bottom - top, 1) * fit)));
+  centerOn((left + right) / 2, (top + bottom) / 2);
+}
+
+// An open place shows the country it belongs to
+function focusPlace(place) {
+  const country = world.countries.find((c) => c.id === place.countryId);
+  if (country) focusCountry(country);
+  else showWholeMap();
+}
+
+// Apply the current zoom with image point (x, y) in the middle of the view
+function centerOn(x, y) {
+  const area = $("map-area"), stage = $("stage");
+  const width = area.clientWidth, height = area.clientHeight;
+  applyZoom();
+
+  // invisible space around the map, so countries near an edge can be centred too
+  stage.style.borderWidth = `${height / 2}px ${width / 2}px`;
+  const scale = stage.clientWidth / world.map.width;
+  area.scrollTo(
+    stage.clientLeft + x * scale - area.clientWidth / 2,
+    stage.clientTop + y * scale - area.clientHeight / 2);
+}
+
+function showWholeMap() {
+  zoom = 1;
+  applyZoom();
+  $("map-area").scrollTo(0, 0);
+}
+
+function applyZoom() {
+  $("stage").style.borderWidth = "0";
+  $("stage").style.width = `${zoom * 100}%`;
+  if (world) drawMap();
+}
+$("map-image").onload = drawMap;
+window.addEventListener("resize", () => world && drawMap());
+
+// On page load, open whatever the home page handed over
+loadSession().then((session) => {
+  if (!session) return location.replace("index.html");
+  openEditor(session.project, session.dirty);
+});
