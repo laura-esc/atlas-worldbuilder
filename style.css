@@ -30,7 +30,7 @@ dialog label { display: block; margin-bottom: 14px; }
 /* editor */
 #editor { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 nav { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
-#world-name { flex: 1; min-width: 0; text-align: center; margin: 0; font-size: 1.3rem; line-height: 1.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#world-name { flex: 1; min-width: 0; margin: 0; font-size: 1.3rem; line-height: 1.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #workspace { flex: 1; display: flex; min-height: 0; }
 #map-area { flex: 1; overflow: auto; min-width: 0; }
 #stage { position: relative; box-sizing: content-box; border: 0 solid transparent; }
@@ -52,11 +52,35 @@ button.link { background: transparent; border: 0; padding: 0; color: var(--accen
 .spread { justify-content: space-between; margin-top: 20px; }
 dialog textarea { resize: vertical; }
 input[type="color"] { display: block; width: 72px; height: 38px; padding: 3px; cursor: pointer; }
+/* floats over the map, with no background of its own */
+#workspace { position: relative; }
+#options { position: absolute; top: 8px; right: 24px; z-index: 1; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#options label { display: flex; align-items: center; gap: 8px; cursor: pointer; pointer-events: auto; font-weight: bold; color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
+#options input { width: auto; }
+.event-dot { fill: #eae312; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hover-label { display: none; pointer-events: none; }
+.country { cursor: pointer; }
+#overlay.drawing .country { cursor: crosshair; }
+.country:hover > .hover-label { display: inline; }
+#overlay.drawing .hover-label { display: none; }
+#tabs { justify-content: center; }
+#list-toolbar { display: flex; align-items: center; justify-content: space-between; }
+#add-button { margin-left: auto; }
+button.small { padding: 3px 12px; font-size: .9rem; }
+#sort-wrap { position: relative; }
+#sort-menu { position: absolute; top: 100%; left: 0; z-index: 2; margin-top: 4px; min-width: 160px; padding: 8px 12px;
+  display: flex; flex-direction: column; gap: 6px; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+#sort-menu h3 { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+#sort-menu label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+#sort-menu input { width: auto; }
 polygon { fill-opacity: .3; stroke-width: 2; vector-effect: non-scaling-stroke; }
 polyline { fill: none; stroke: #111; stroke-width: 2; vector-effect: non-scaling-stroke; }
 circle, .marker { fill: var(--ink); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 svg text { font-size: 14px; paint-order: stroke; stroke: #fff; stroke-width: 3px; fill: var(--ink); }
 @media (max-width: 700px) {
   #workspace { flex-direction: column; }
+  #options { top: 8px; }
   aside { order: 2; width: 100%; height: 45%; border-right: 0; border-top: 1px solid var(--line); }
 }

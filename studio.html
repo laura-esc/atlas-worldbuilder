@@ -22,7 +22,13 @@
         <button data-tab="locations">Locations</button>
         <button data-tab="events">Events</button>
       </div>
-      <button id="add-button"></button>
+      <div id="list-toolbar">
+        <div id="sort-wrap">
+          <button id="sort-button" class="secondary small" aria-haspopup="true" aria-expanded="false">Sort ▾</button>
+          <div id="sort-menu" hidden></div>
+        </div>
+        <button id="add-button" class="small"></button>
+      </div>
       <div id="list"></div>
     </aside>
     <div id="map-area">
@@ -36,6 +42,10 @@
         <img id="map-image" alt="World map">
         <svg id="overlay"></svg>
       </div>
+    </div>
+    <div id="options">
+      <label><input type="checkbox" id="show-locations"> Show locations</label>
+      <label><input type="checkbox" id="show-events"> Show events</label>
     </div>
   </div>
 </div>

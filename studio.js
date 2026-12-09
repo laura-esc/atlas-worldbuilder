@@ -208,7 +208,7 @@ function countryCard(country) {
       openItem = open ? null : country;
       setMode(null);
       renderList();
-      $("list").children[world.countries.indexOf(country)].querySelector(".title").focus();
+      cardOf.get(country).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusCountry(country);
     } });
@@ -291,7 +291,7 @@ function placeCard(place) {
       openItem = open ? null : place;
       setMode(null);
       renderList();
-      $("list").children[world.locations.indexOf(place)].querySelector(".title").focus();
+      cardOf.get(place).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusPlace(place);
     } });
@@ -384,7 +384,7 @@ function eventCard(happening) {
       openItem = open ? null : happening;
       setMode(null);
       renderList();
-      $("list").children[world.events.indexOf(happening)].querySelector(".title").focus();
+      cardOf.get(happening).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusEvent(happening);
     } });
@@ -416,12 +416,60 @@ function focusEvent(happening) {
   else showWholeMap();
 }
 
+// ---------- sorting locations and events ----------
+
+const SORTS = {
+  locations: [["recent", "Most recent"], ["country", "Country"]],
+  events: [["recent", "Most recent"], ["act", "Act"]],
+};
+const sortBy = { locations: "recent", events: "recent" };
+const cardOf = new Map();  // item -> its card in the list (the list may not be in creation order)
+
+// Items in the order they are listed. Newest first; "country" and "act" group them, newest first inside each group.
+function sortedItems() {
+  if (!SORTS[tab]) return world[tab];
+  const items = [...world[tab]].reverse();
+  const rank = {
+    country: (item) => { const i = world.countries.findIndex((c) => c.id === item.countryId); return i < 0 ? Infinity : i; },
+    act: (item) => ["I", "II", "III"].indexOf(item.act),
+  }[sortBy[tab]];
+  return rank ? items.sort((a, b) => rank(a) - rank(b)) : items;  // sort is stable
+}
+
+function setSortMenu(open) {
+  $("sort-menu").hidden = !open;
+  $("sort-button").setAttribute("aria-expanded", open);
+}
+
+$("sort-button").onclick = () => {
+  if (!$("sort-menu").hidden) return setSortMenu(false);
+  $("sort-menu").replaceChildren(
+    element("h3", { textContent: "Sort by" }),
+    ...SORTS[tab].map(([value, text]) => {
+      const input = element("input", { type: "radio", name: "sort", value, checked: sortBy[tab] === value });
+      input.onchange = () => { sortBy[tab] = value; renderList(); };
+      return element("label", {}, input, text);
+    }));
+  setSortMenu(true);
+};
+document.addEventListener("click", (event) => {
+  if (!$("sort-wrap").contains(event.target)) setSortMenu(false);
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") setSortMenu(false); });
+
 function renderList() {
   for (const b of $("tabs").children) b.classList.toggle("active", b.dataset.tab === tab);
   $("add-button").textContent = `Add ${SINGULAR[tab]}`;
+  $("sort-wrap").hidden = !SORTS[tab];
+  setSortMenu(false);
 
   const card = { countries: countryCard, locations: placeCard, events: eventCard }[tab];
-  $("list").replaceChildren(...world[tab].map((item) => card(item)));
+  cardOf.clear();
+  $("list").replaceChildren(...sortedItems().map((item) => {
+    const node = card(item);
+    cardOf.set(item, node);
+    return node;
+  }));
   drawMap();
 }
 
@@ -498,22 +546,41 @@ function drawMap() {
 
   world.countries.forEach((country, i) => {
     const color = country.color;
+    const group = svg("g", { class: "country" });
+    group.onclick = (event) => {  // clicking a country opens it, like clicking its name in the list
+      if (mode) return;      // while drawing, clicks add points instead
+      event.stopPropagation();  // the map has zoomed by now, so the map's own click handler must not see this click
+      tab = "countries";
+      openItem = country;
+      renderList();
+      cardOf.get(country).scrollIntoView({ block: "nearest" });
+      focusCountry(country);
+    };
     for (const points of country.borders) {
-      shapes.push(svg("polygon", { points: points.join(" "), fill: color, stroke: color }));
+      group.append(svg("polygon", { points: points.join(" "), fill: color, stroke: color }));
     }
     const first = country.borders[0];
-    // no name on the country being viewed, or on the viewed place's country
-    if (first && country.id !== viewedCountry) {
+    // names only show while the mouse is over a country, and not at all while something is open
+    if (first && !openItem) {
       const average = (axis) => first.reduce((sum, p) => sum + p[axis], 0) / first.length;
-      shapes.push(label(average(0), average(1), country.name));
+      const name = label(average(0), average(1), country.name);
+      name.classList.add("hover-label");
+      group.append(name);
     }
+    shapes.push(group);
   });
 
   for (const place of world.locations) {
     if (typeof place.x !== "number") continue;
-    shapes.push(marker(place, unit));
     // names only show for the country being viewed (and for the open location itself)
-    if (place !== active && !(viewedCountry && place.countryId === viewedCountry)) continue;
+    const named = place === active || Boolean(viewedCountry && place.countryId === viewedCountry);
+    if ($("show-locations").checked || named) shapes.push(marker(place, unit));
+    if ($("show-events").checked && world.events.some((e) => e.locationId === place.id)) {
+      const size = 16 * unit;  // yellow square centred on the icon, covering it
+      shapes.push(svg("rect", { class: "event-dot", x: place.x - size / 2, y: place.y - size / 2,
+                                width: size, height: size }));
+    }
+    if (!named) continue;
     const text = label(place.x, place.y - 10 * unit, place.name);
     if (place === active) text.style.fill = "#1771d3";  // highlight the open place's name
     shapes.push(text);
@@ -526,11 +593,30 @@ function drawMap() {
   overlay.replaceChildren(...shapes);
 }
 
+// Is the point inside the polygon? (ray casting)
+function inside([x, y], polygon) {
+  let result = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i], [xj, yj] = polygon[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) result = !result;
+  }
+  return result;
+}
+
 $("overlay").onclick = (event) => {
-  if (!mode) return;
   const box = $("overlay").getBoundingClientRect();
   const x = Math.round((event.clientX - box.left) / box.width * world.map.width);
   const y = Math.round((event.clientY - box.top) / box.height * world.map.height);
+  if (!mode) {
+    // clicking where no country has borders goes back to the normal view
+    const onCountry = world.countries.some((c) => c.borders.some((p) => inside([x, y], p)));
+    if (openItem && !onCountry) {
+      openItem = null;
+      renderList();
+      showWholeMap();
+    }
+    return;
+  }
   if (mode.type === "place") {
     Object.assign(mode.item, { x, y });
     markDirty();
@@ -601,6 +687,7 @@ function applyZoom() {
   $("stage").style.width = `${zoom * 100}%`;
   if (world) drawMap();
 }
+$("show-locations").onchange = $("show-events").onchange = drawMap;
 $("map-image").onload = drawMap;
 window.addEventListener("resize", () => world && drawMap());
 
