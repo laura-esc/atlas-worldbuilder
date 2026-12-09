@@ -16,3 +16,22 @@ function storage(mode, action) {
 }
 const storeSession = (session) => storage("readwrite", (s) => s.put(session, "session"));
 const loadSession = () => storage("readonly", (s) => s.get("session"));
+
+// Reading a map image (used by both pages)
+function readAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function imageSize(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => reject(new Error("That image could not be loaded."));
+    img.src = src;
+  });
+}

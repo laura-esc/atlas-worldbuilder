@@ -10,24 +10,6 @@ async function openStudio(project, dirty) {
   location.href = "studio.html";
 }
 
-function readAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read that file."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function imageSize(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-    img.onerror = () => reject(new Error("That image could not be loaded."));
-    img.src = src;
-  });
-}
-
 $("new-button").onclick = () => {
   $("new-form").reset();
   $("new-error").textContent = "";

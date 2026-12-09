@@ -123,6 +123,70 @@ window.addEventListener("beforeunload", (event) => {
   if (dirty) event.preventDefault();
 });
 
+// ---------- changing the map image ----------
+
+// Ask what to do with borders and positions when the new image has another size
+function askResize(oldMap, size) {
+  return new Promise((resolve) => {
+    const choose = (answer) => { dialog.close(answer); };
+    const button = (textContent, answer, className = "") =>
+      element("button", { type: "button", textContent, className, onclick: () => choose(answer) });
+    const dialog = element("dialog", {},
+      element("h2", { textContent: "Different size" }),
+      element("p", { textContent: `The new map is ${size.width} × ${size.height} px and the current one is ` +
+        `${oldMap.width} × ${oldMap.height} px. Borders and locations are stored as pixel positions, so what should happen to them?` }),
+      element("div", { className: "stack" },
+        button("Scale them to the new size", "scale"),
+        button("Keep their pixel positions", "keep", "secondary"),
+        button("Cancel", "cancel", "secondary")));
+    dialog.onclose = () => { resolve(dialog.returnValue === "scale" || dialog.returnValue === "keep" ? dialog.returnValue : null); dialog.remove(); };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+function scaleEverything(fx, fy) {
+  const point = ([x, y]) => [Math.round(x * fx), Math.round(y * fy)];
+  for (const country of world.countries) country.borders = country.borders.map((shape) => shape.map(point));
+  for (const place of world.locations) {
+    if (typeof place.x !== "number") continue;
+    [place.x, place.y] = point([place.x, place.y]);
+  }
+}
+
+$("map-button").onclick = () => $("map-input").click();
+$("map-input").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";  // lets you pick the same file again
+  if (!file) return;
+  try {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      throw new Error("The map must be a PNG, JPG or WEBP image.");
+    }
+    const image = await readAsDataURL(file);
+    const size = await imageSize(image);
+    const old = world.map;
+    if (size.width !== old.width || size.height !== old.height) {
+      const answer = await askResize(old, size);
+      if (!answer) return;
+      if (answer === "scale") scaleEverything(size.width / old.width, size.height / old.height);
+    }  // same size: borders and positions stay exactly where they are
+    setMode(null);
+    world.map = { ...size, image };
+    $("map-image").src = image;
+    $("overlay").setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
+    await $("map-image").decode().catch(() => {});  // wait for the new shape before centring
+    markDirty();
+    renderList();
+    if (!openItem) showWholeMap();
+    else if (world.countries.includes(openItem)) focusCountry(openItem);
+    else if (world.locations.includes(openItem)) focusPlace(openItem);
+    else focusEvent(openItem);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
 $("rename-button").onclick = () => {
   const input = element("input", { value: world.name, maxLength: 100, required: true });
   const cancel = element("button", { type: "button", className: "secondary", textContent: "Cancel" });

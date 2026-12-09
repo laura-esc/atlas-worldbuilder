@@ -10,10 +10,16 @@
 
 <div id="editor" hidden>
   <nav>
-    <button id="home-button" class="secondary">← Home</button>
-    <h1 id="world-name"></h1>
-    <button id="rename-button" class="secondary" title="Rename world" aria-label="Rename world">✎</button>
-    <button id="save-button">Save project</button>
+    <div class="nav-side"><button id="home-button" class="secondary">← Home</button></div>
+    <div id="title-group">
+      <h1 id="world-name"></h1>
+      <button id="rename-button" class="secondary" title="Rename world" aria-label="Rename world">✎</button>
+    </div>
+    <div class="nav-side right">
+      <button id="map-button" class="secondary">Change map</button>
+      <button id="save-button">Save project</button>
+    </div>
+    <input id="map-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
   </nav>
   <div id="workspace">
     <aside>

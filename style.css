@@ -29,8 +29,13 @@ dialog label { display: block; margin-bottom: 14px; }
 
 /* editor */
 #editor { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-nav { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
-#world-name { flex: 1; min-width: 0; margin: 0; font-size: 1.3rem; line-height: 1.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
+.nav-side { display: flex; gap: 8px; }
+.nav-side.right { justify-content: flex-end; }
+/* the name itself sits in the exact middle; the pencil hangs off its right side */
+#title-group { position: relative; min-width: 0; }
+#rename-button { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px; }
+#world-name { min-width: 0; max-width: 40vw; margin: 0; font-size: 1.3rem; line-height: 1.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #workspace { flex: 1; display: flex; min-height: 0; }
 #map-area { flex: 1; overflow: auto; min-width: 0; }
 #stage { position: relative; box-sizing: content-box; border: 0 solid transparent; }
@@ -75,11 +80,18 @@ button.small { padding: 3px 12px; font-size: .9rem; }
 #sort-menu h3 { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 #sort-menu label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
 #sort-menu input { width: auto; }
+.stack { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+dialog p { margin-bottom: 4px; }
 polygon { fill-opacity: .3; stroke-width: 2; vector-effect: non-scaling-stroke; }
 polyline { fill: none; stroke: #111; stroke-width: 2; vector-effect: non-scaling-stroke; }
 circle, .marker { fill: var(--ink); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 svg text { font-size: 14px; paint-order: stroke; stroke: #fff; stroke-width: 3px; fill: var(--ink); }
 @media (max-width: 700px) {
+  nav { grid-template-columns: 1fr auto; grid-template-areas: "title title" "left right"; }
+  #title-group { grid-area: title; justify-self: center; }
+  .nav-side:not(.right) { grid-area: left; }
+  .nav-side.right { grid-area: right; }
+  #world-name { max-width: 70vw; }
   #workspace { flex-direction: column; }
   #options { top: 8px; }
   aside { order: 2; width: 100%; height: 45%; border-right: 0; border-top: 1px solid var(--line); }
