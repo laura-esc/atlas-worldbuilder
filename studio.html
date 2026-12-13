@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Studio · Map Studio</title>
+<title>Studio · Atlas Worldtracker</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,700;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,6 +41,7 @@
       </div>
       <div id="list"></div>
     </aside>
+    <div id="sidebar-handle" title="Drag to resize"></div>
     <div id="map-area">
       <div id="draw-bar" hidden>
         <span id="draw-hint"></span>
@@ -52,6 +57,10 @@
     <div id="options">
       <label><input type="checkbox" id="show-locations"> Show locations</label>
       <label><input type="checkbox" id="show-events"> Show events</label>
+    </div>
+    <div id="zoom-controls">
+      <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
     </div>
   </div>
 </div>

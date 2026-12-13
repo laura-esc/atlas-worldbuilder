@@ -21,6 +21,12 @@ function markDirty() {
   timer = setTimeout(remember, 300);
 }
 
+// The world's name goes in the heading and in the browser tab
+function showWorldName() {
+  $("world-name").textContent = world.name;
+  document.title = `${world.name} · Atlas Worldtracker`;
+}
+
 const EVENT_COLOR = "#7d3c98";
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -96,7 +102,7 @@ function openEditor(project, unsaved) {
   zoom = 1;
   tab = "countries";
   dirty = unsaved;
-  $("world-name").textContent = world.name;
+  showWorldName();
   $("map-image").src = world.map.image;
   $("overlay").setAttribute("viewBox", `0 0 ${world.map.width} ${world.map.height}`);
   $("editor").hidden = false;
@@ -154,7 +160,20 @@ function scaleEverything(fx, fy) {
   }
 }
 
-$("map-button").onclick = () => $("map-input").click();
+// A warning before picking a new map; agreeing opens the file picker
+$("map-button").onclick = () => {
+  const agree = element("button", { type: "button", textContent: "I understand" });
+  const cancel = element("button", { type: "button", className: "secondary", textContent: "Cancel" });
+  const dialog = element("dialog", {},
+    element("h2", { textContent: "Warning!" }),
+    element("p", { textContent: "If the new map image is a different size, the locations and borders might not line up properly." }),
+    element("div", { className: "row spread" }, agree, cancel));
+  agree.onclick = () => { dialog.close(); $("map-input").click(); };  // still inside the click, so the picker may open
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+};
 $("map-input").onchange = async (event) => {
   const file = event.target.files[0];
   event.target.value = "";  // lets you pick the same file again
@@ -200,7 +219,7 @@ $("rename-button").onclick = () => {
     const name = input.value.trim();
     if (name && name !== world.name) {
       world.name = name;
-      $("world-name").textContent = name;
+      showWorldName();
       markDirty();
     }
     dialog.close();
@@ -263,16 +282,28 @@ function editCountry(country) {
   dialog.showModal();
 }
 
+// Clicking anywhere on a card does what clicking its name does, unless the click
+// landed on another control inside it, or the user was selecting text
+function clickable(card, title) {
+  card.onclick = (event) => {
+    if (event.target.closest("button, a, input, select, textarea, label")) return;
+    if (window.getSelection()?.toString()) return;
+    title.onclick(event);  // the real mouse event, so the handler knows it was not the keyboard
+  };
+  return card;
+}
+
 // A country in the toolbar: just its name, or its description and locations when open
 function countryCard(country) {
   const open = country === openItem;
   const title = element("button", { type: "button", className: "title",
     textContent: country.name || "Unnamed country",
-    onclick: () => {
+    onclick: (event) => {
       openItem = open ? null : country;
       setMode(null);
       renderList();
-      cardOf.get(country).querySelector(".title").focus();
+      // keep keyboard focus on the rebuilt name; a mouse click gets no focus ring
+      if (!event.detail) cardOf.get(country).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusCountry(country);
     } });
@@ -300,7 +331,7 @@ function countryCard(country) {
         : element("p", { className: "empty", textContent: "No locations yet." }));
   }
   header.append(title);
-  return card;
+  return clickable(card, title);
 }
 
 // Pop-up for changing a place: name, country, description, position, delete
@@ -351,11 +382,11 @@ function placeCard(place) {
   const open = place === openItem;
   const title = element("button", { type: "button", className: "title",
     textContent: place.name || "Unnamed location",
-    onclick: () => {
+    onclick: (event) => {
       openItem = open ? null : place;
       setMode(null);
       renderList();
-      cardOf.get(place).querySelector(".title").focus();
+      if (!event.detail) cardOf.get(place).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusPlace(place);
     } });
@@ -382,7 +413,7 @@ function placeCard(place) {
               onclick: () => { tab = "events"; openItem = happening; setMode(null); renderList(); focusEvent(happening); } }))))
         : element("p", { className: "empty", textContent: "No events yet." }));
   }
-  return card;
+  return clickable(card, title);
 }
 
 const placeOf = (happening) => world.locations.find((p) => p.id === happening.locationId);
@@ -444,11 +475,11 @@ function eventCard(happening) {
   const open = happening === openItem;
   const title = element("button", { type: "button", className: "title",
     textContent: happening.name || "Unnamed event",
-    onclick: () => {
+    onclick: (event) => {
       openItem = open ? null : happening;
       setMode(null);
       renderList();
-      cardOf.get(happening).querySelector(".title").focus();
+      if (!event.detail) cardOf.get(happening).querySelector(".title").focus();
       if (open) showWholeMap();
       else focusEvent(happening);
     } });
@@ -471,7 +502,7 @@ function eventCard(happening) {
       element("p", { className: happening.description ? "description" : "empty",
         textContent: happening.description || "No description yet." }));
   }
-  return card;
+  return clickable(card, title);
 }
 
 function focusEvent(happening) {
@@ -646,7 +677,16 @@ function drawMap() {
     }
     if (!named) continue;
     const text = label(place.x, place.y - 10 * unit, place.name);
-    if (place === active) text.style.fill = "#1771d3";  // highlight the open place's name
+    text.classList.add("place-label");
+    text.onclick = (event) => {  // clicking a name opens the place, like clicking it in the list
+      if (mode) return;         // while drawing, clicks add points instead
+      event.stopPropagation();  // the map has zoomed by now, so the map's own click handler must not see this click
+      tab = "locations";
+      openItem = place;
+      renderList();
+      cardOf.get(place).scrollIntoView({ block: "nearest" });
+      focusPlace(place);
+    };
     shapes.push(text);
   }
 
@@ -691,9 +731,42 @@ $("overlay").onclick = (event) => {
   }
 };
 
+// Drag the map with the mouse to look around. Touch keeps the browser's own scrolling.
+{
+  const area = $("map-area");
+  let drag = null;  // { x, y, left, top, moved } while the mouse button is down
+  let swallowClick = false;
+
+  area.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    if (event.target.closest("button, input, label")) return;  // the draw bar's controls
+    drag = { x: event.clientX, y: event.clientY, left: area.scrollLeft, top: area.scrollTop, moved: false };
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;  // still a click, not a drag
+    drag.moved = true;
+    document.body.classList.add("panning");
+    area.scrollTo(drag.left - dx, drag.top - dy);
+  });
+  window.addEventListener("pointerup", () => {
+    if (!drag) return;
+    if (drag.moved) centered = null;  // the view is wherever the user left it
+    swallowClick = drag.moved;        // the click that ends a drag must not open or place anything
+    setTimeout(() => { swallowClick = false; }, 0);
+    drag = null;
+    document.body.classList.remove("panning");
+  });
+  area.addEventListener("click", (event) => {
+    if (swallowClick) event.stopPropagation();
+  }, true);
+  area.addEventListener("dragstart", (event) => event.preventDefault());  // no ghost image while dragging
+}
+
 $("finish-button").onclick = () => {
   if (mode.points.length < 3) return alert("A shape needs at least 3 points.");
-  mode.item.borders.push(mode.points);
+  mode.item.borders = [mode.points];  // the new shape replaces whatever was drawn before
   markDirty();
   setMode(null);
   renderList();
@@ -701,33 +774,47 @@ $("finish-button").onclick = () => {
 $("undo-button").onclick = () => { mode.points.pop(); drawMap(); };
 $("cancel-button").onclick = () => setMode(null);
 
-// Zoom so the country fills most of the view, with its middle in the middle
-function focusCountry(country) {
+// The country's bounding box and the zoom at which it fills most of the view,
+// or null when it has no borders yet
+function countryView(country) {
   const points = country.borders.flat();
-  if (!points.length) return showWholeMap();  // nothing to zoom to yet
+  if (!points.length) return null;
 
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
   const left = Math.min(...xs), right = Math.max(...xs);
   const top = Math.min(...ys), bottom = Math.max(...ys);
 
-  const area = $("map-area"), stage = $("stage");
+  const area = $("map-area");
   const width = area.clientWidth, height = area.clientHeight;
   const fit = width / world.map.width;  // screen pixels per image pixel at zoom 1
-  zoom = Math.max(0.5, Math.min(8,
+  const zoom = Math.max(0.5, Math.min(8,
     0.7 * width / (Math.max(right - left, 1) * fit),
     0.7 * height / (Math.max(bottom - top, 1) * fit)));
-  centerOn((left + right) / 2, (top + bottom) / 2);
+  return { zoom, x: (left + right) / 2, y: (top + bottom) / 2 };
 }
 
-// An open place shows the country it belongs to
+// Zoom so the country fills most of the view, with its middle in the middle
+function focusCountry(country) {
+  const view = countryView(country);
+  if (!view) return showWholeMap();  // nothing to zoom to yet
+  zoom = view.zoom;
+  centerOn(view.x, view.y);
+}
+
+// An open place sits in the middle, at the scale its country is viewed at.
+// A place not yet put on the map shows its country instead.
 function focusPlace(place) {
   const country = world.countries.find((c) => c.id === place.countryId);
-  if (country) focusCountry(country);
-  else showWholeMap();
+  if (typeof place.x !== "number") return country ? focusCountry(country) : showWholeMap();
+  const view = country && countryView(country);
+  zoom = view ? view.zoom : Math.max(zoom, 1);
+  centerOn(place.x, place.y);
 }
 
 // Apply the current zoom with image point (x, y) in the middle of the view
+let centered = null;  // the image point last put in the middle, if any
 function centerOn(x, y) {
+  centered = { x, y };
   const area = $("map-area"), stage = $("stage");
   const width = area.clientWidth, height = area.clientHeight;
   applyZoom();
@@ -740,8 +827,25 @@ function centerOn(x, y) {
     stage.clientTop + y * scale - area.clientHeight / 2);
 }
 
+// Zoom in or out by a step, keeping whatever is in the middle of the view there
+function zoomBy(factor) {
+  const area = $("map-area"), stage = $("stage");
+  let { x, y } = centered || {};
+  if (!centered) {
+    // work out which image point is currently in the middle
+    const scale = stage.clientWidth / world.map.width;
+    x = (area.scrollLeft + area.clientWidth / 2 - stage.clientLeft) / scale;
+    y = (area.scrollTop + area.clientHeight / 2 - stage.clientTop) / scale;
+  }
+  zoom = Math.max(0.5, Math.min(8, zoom * factor));
+  centerOn(x, y);
+}
+$("zoom-in").onclick = () => world && zoomBy(1.25);
+$("zoom-out").onclick = () => world && zoomBy(1 / 1.25);
+
 function showWholeMap() {
   zoom = 1;
+  centered = null;
   applyZoom();
   $("map-area").scrollTo(0, 0);
 }
@@ -754,6 +858,34 @@ function applyZoom() {
 $("show-locations").onchange = $("show-events").onchange = drawMap;
 $("map-image").onload = drawMap;
 window.addEventListener("resize", () => world && drawMap());
+
+// Drag the strip beside the sidebar to make it wider or narrower
+{
+  const aside = document.querySelector("aside"), handle = $("sidebar-handle");
+  const saved = Number(localStorage.getItem("sidebarWidth"));
+  if (saved) aside.style.width = `${saved}px`;
+
+  let startX, startWidth;
+  handle.onpointerdown = (event) => {
+    startX = event.clientX;
+    startWidth = aside.getBoundingClientRect().width;
+    handle.setPointerCapture(event.pointerId);
+    document.body.classList.add("resizing");
+  };
+  handle.onpointermove = (event) => {
+    if (startX === undefined) return;
+    aside.style.width = `${startWidth + event.clientX - startX}px`;  // CSS min/max-width clamp it
+    if (!world) return;
+    if (centered) centerOn(centered.x, centered.y);  // keep the focused place in the middle
+    else drawMap();
+  };
+  handle.onpointerup = handle.onpointercancel = () => {
+    if (startX === undefined) return;
+    startX = undefined;
+    document.body.classList.remove("resizing");
+    localStorage.setItem("sidebarWidth", Math.round(aside.getBoundingClientRect().width));
+  };
+}
 
 // On page load, open whatever the home page handed over
 loadSession().then((session) => {

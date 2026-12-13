@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Map Studio</title>
+<title>Atlas</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Nunito:ital,wght@0,400;0,700;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <main id="home">
   <header>
-    <p class="brand">Map Studio</p>
-    <h1>Every world begins<br>with a map.</h1>
-    <p class="lead">Chart your countries, name your locations and record the history that binds them.</p>
+    <p class="brand">Atlas Worldtracker</p>
+    <h1>Every story begins<br>with a map.</h1>
+    <p class="lead">Chart your borders, create your locations and record the history that binds them.</p>
     <div class="actions">
       <button id="new-button" class="big">Start new world</button>
       <button id="open-button" class="big secondary">Open project</button>
@@ -23,12 +27,19 @@
   <section>
     <h2>How it works</h2>
     <ol>
-      <li><span>1.</span><h3>Upload your map</h3><p>Bring a PNG, JPG or WEBP of your land.</p></li>
+      <li><span>1.</span><h3>Upload your map</h3><p>Bring a PNG, JPG or WEBP of your land. (Max 4000 x 4000 px)</p></li>
       <li><span>2.</span><h3>Fill it with life</h3><p>Draw borders, pin locations and write down events.</p></li>
-      <li><span>3.</span><h3>Save to your computer</h3><p>Download your project and open it again whenever you like.</p></li>
+      <li><span>3.</span><h3>Save to your computer</h3><p>Download your project and open it again whenever you want to consult or edit it.</p></li>
     </ol>
   </section>
 </main>
+
+<footer id="home-footer">
+  <div class="footer-inner">
+    <img class="footer-logo" src="logo.png" alt="Atlas logo">
+    <p class="footer-note">Thanks for using! You can check out more of my tools on <a href="#">my personal page</a>.</p>
+  </div>
+</footer>
 
 <dialog id="new-dialog">
   <form id="new-form">
@@ -45,5 +56,7 @@
 
 <script src="storage.js"></script>
 <script src="home.js"></script>
+
+
 </body>
 </html>
