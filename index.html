@@ -12,27 +12,7 @@
 </head>
 <body>
 
-<main id="home">
-  <header>
-    <p class="brand">Atlas Worldtracker</p>
-    <h1>Every story begins<br>with a map.</h1>
-    <p class="lead">Chart your borders, create your locations and record the history that binds them.</p>
-    <div class="actions">
-      <button id="new-button" class="big">Start new world</button>
-      <button id="open-button" class="big secondary">Open project</button>
-    </div>
-    <input id="open-input" type="file" accept=".json" hidden>
-    <p id="home-error" class="error" role="alert"></p>
-  </header>
-  <section>
-    <h2>How it works</h2>
-    <ol>
-      <li><span>1.</span><h3>Upload your map</h3><p>Bring a PNG, JPG or WEBP of your land. (Max 4000 x 4000 px)</p></li>
-      <li><span>2.</span><h3>Fill it with life</h3><p>Draw borders, pin locations and write down events.</p></li>
-      <li><span>3.</span><h3>Save to your computer</h3><p>Download your project and open it again whenever you want to consult or edit it.</p></li>
-    </ol>
-  </section>
-</main>
+<div id="root"></div>
 
 <footer id="home-footer">
   <div class="footer-inner">
@@ -41,22 +21,6 @@
   </div>
 </footer>
 
-<dialog id="new-dialog">
-  <form id="new-form">
-    <h2>New world</h2>
-    <label>World name <input name="worldName" maxlength="100" required></label>
-    <label>Map image <input name="map" type="file" accept="image/png,image/jpeg,image/webp" required></label>
-    <p id="new-error" class="error" role="alert"></p>
-    <div class="row">
-      <button>Create</button>
-      <button type="button" id="new-cancel" class="secondary">Cancel</button>
-    </div>
-  </form>
-</dialog>
-
-<script src="storage.js"></script>
-<script src="home.js"></script>
-
-
+<script type="module" src="/src/home/main.jsx"></script>
 </body>
 </html>

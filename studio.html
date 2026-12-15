@@ -12,60 +12,8 @@
 </head>
 <body>
 
-<div id="editor" hidden>
-  <nav>
-    <div class="nav-side"><button id="home-button" class="secondary">← Home</button></div>
-    <div id="title-group">
-      <h1 id="world-name"></h1>
-      <button id="rename-button" class="secondary" title="Rename world" aria-label="Rename world">✎</button>
-    </div>
-    <div class="nav-side right">
-      <button id="map-button" class="secondary">Change map</button>
-      <button id="save-button">Save project</button>
-    </div>
-    <input id="map-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-  </nav>
-  <div id="workspace">
-    <aside>
-      <div class="row" id="tabs">
-        <button data-tab="countries">Countries</button>
-        <button data-tab="locations">Locations</button>
-        <button data-tab="events">Events</button>
-      </div>
-      <div id="list-toolbar">
-        <div id="sort-wrap">
-          <button id="sort-button" class="secondary small" aria-haspopup="true" aria-expanded="false">Sort ▾</button>
-          <div id="sort-menu" hidden></div>
-        </div>
-        <button id="add-button" class="small"></button>
-      </div>
-      <div id="list"></div>
-    </aside>
-    <div id="sidebar-handle" title="Drag to resize"></div>
-    <div id="map-area">
-      <div id="draw-bar" hidden>
-        <span id="draw-hint"></span>
-        <button id="finish-button">Finish shape</button>
-        <button id="undo-button" class="secondary">Undo point</button>
-        <button id="cancel-button" class="secondary">Cancel</button>
-      </div>
-      <div id="stage">
-        <img id="map-image" alt="World map">
-        <svg id="overlay"></svg>
-      </div>
-    </div>
-    <div id="options">
-      <label><input type="checkbox" id="show-locations"> Show locations</label>
-      <label><input type="checkbox" id="show-events"> Show events</label>
-    </div>
-    <div id="zoom-controls">
-      <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
-      <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
-    </div>
-  </div>
-</div>
+<div id="root"></div>
 
-<script src="storage.js"></script>
-<script src="studio.js"></script>
+<script type="module" src="/src/studio/main.jsx"></script>
 </body>
 </html>
