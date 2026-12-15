@@ -205,15 +205,9 @@ dialog label {
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   flex-wrap: wrap;
-}
-
-.footer-logo {
-  display: block;
-  height: 40px;
-  width: auto;
 }
 
 .footer-note {
